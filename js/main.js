@@ -100,7 +100,7 @@
 
     _cacheElements() {
       const ids = [
-        'statusRoundName', 'statusDate', 'statusMoney', 'statusNet',
+        'statusRoundName', 'statusDate', 'btnDateRulePill', 'statusMoney', 'statusNet',
         'btnSoundToggle', 'soundIcon', 'soundLabel',
         'stageCanvas', 'badgeBuyType', 'badgeShop', 'badgeMode', 'btnWarpJackpot',
         'stageMessageBox', 'stageMessageText',
@@ -148,6 +148,24 @@
         if (this.state.settings.soundEnabled) this.Audio.playSe('confirm');
       });
 
+      // 日付進行ルール切替（毎年ペースで+1年 / 日付固定）
+      this.el.btnDateRulePill.addEventListener('click', () => {
+        this.Audio.unlock();
+        const cur = this.state.settings.dateProgressMode || 'yearly';
+        this.state.settings.dateProgressMode = cur === 'fixed' ? 'yearly' : 'fixed';
+        this.Audio.playSe('cursor');
+        this.Engine.saveState(this.state);
+        this._renderStatusBar();
+        if (this.state.settings.dateProgressMode === 'fixed') {
+          this.setMessage('📅 日付固定モードにしました。何度購入しても西暦が進まず同じ回次で検証できます。');
+        } else {
+          const yt = Math.max(1, Number(this.state.settings.yearlyTickets) || 100);
+          this.setMessage(
+            `📅 タイムマシン進行にしました（借金OK時：${formatInt(yt)}枚購入ごとに+1年・次回次へ進みます）。`
+          );
+        }
+      });
+
       // ライブ購入モード切替（指定枚数 / 連続買い）
       this.el.btnModeFixed.addEventListener('click', () => {
         this.Audio.unlock();
@@ -185,6 +203,7 @@
           this.setMessage('💰「所持金まで」モードに切替ました。所持金が300円未満になると終了します。');
           this._renderLiveControls();
           this._renderHudBadges();
+          this._renderStatusBar();
         }
       });
 
@@ -197,6 +216,7 @@
           this.setMessage('🔥「借金OK(無限)」モードに切替ました！借金しても無限に回し続けられます！', 'glow');
           this._renderLiveControls();
           this._renderHudBadges();
+          this._renderStatusBar();
         }
       });
 
@@ -674,6 +694,23 @@
       const lottery = this.DATA.LOTTERIES[this.state.lotteryId];
       this.el.statusRoundName.textContent = `第${formatInt(this.state.currentRound)}回 ${lottery.name}`;
       this.el.statusDate.textContent = `${formatInt(this.state.currentYear)}年${this.state.currentMonth}月${this.state.currentDay}日`;
+
+      const isFixedDate = this.state.settings.dateProgressMode === 'fixed';
+      const isOware = Boolean(this.state.settings.owarematen);
+      if (isFixedDate) {
+        this.el.btnDateRulePill.textContent = '日付固定（変更可）';
+        this.el.btnDateRulePill.classList.remove('is-yearly');
+      } else if (isOware) {
+        const yTickets = Math.max(1, Number(this.state.settings.yearlyTickets) || 100);
+        const acc = this.state.owarematenYearTicketAcc || 0;
+        const remain = Math.max(1, yTickets - acc);
+        this.el.btnDateRulePill.textContent = `年${formatInt(yTickets)}枚で+1年 (あと${formatInt(remain)}枚)`;
+        this.el.btnDateRulePill.classList.add('is-yearly');
+      } else {
+        this.el.btnDateRulePill.textContent = '同一年検証（2,000万枚で+1年）';
+        this.el.btnDateRulePill.classList.remove('is-yearly');
+      }
+
       this.el.statusMoney.textContent = formatYen(this.state.money);
 
       const net = this.state.totalWon - this.state.totalSpent;

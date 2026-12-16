@@ -923,6 +923,7 @@
         reinvest: true,
         stopConditionId: 'high_3',
         owarematen: false,
+        dateProgressMode: 'yearly',
         yearlyTickets: 100,
         shopId: 'ginza_dream',
         jinxId: 'taian',
@@ -1230,9 +1231,11 @@
       if (state.unitPool.remainingTickets <= 0) {
         // ユニット終了 → 次ユニット＆新抽選番号へ
         unitSwitches++;
-        state.currentRound += 1;
-        state.currentYear += 1;
-        state.stats.yearsElapsed += 1;
+        if (state.settings.dateProgressMode !== 'fixed') {
+          state.currentRound += 1;
+          state.currentYear += 1;
+          state.stats.yearsElapsed += 1;
+        }
         state.winning = drawWinningNumbers(lottery);
         state.unitPool = createUnitPool(lottery, state.winning);
       }
@@ -1252,9 +1255,14 @@
       remainingToBuy -= chunk;
     }
 
-    // 終われまテンモード時のタイムマシン年次進行（年間購入換算の累積枚数で正確に進行）
+    // 終われまテンモード時のタイムマシン年次進行（dateProgressMode === 'yearly' のとき年間購入換算で進行）
     let eraEventText = '';
-    if (isOwarematen && unitSwitches === 0 && !opts.skipYearAdvance) {
+    if (
+      isOwarematen &&
+      state.settings.dateProgressMode !== 'fixed' &&
+      unitSwitches === 0 &&
+      !opts.skipYearAdvance
+    ) {
       const yTickets = Math.max(1, Number(state.settings.yearlyTickets) || 100);
       state.owarematenYearTicketAcc = (state.owarematenYearTicketAcc || 0) + count;
       if (state.owarematenYearTicketAcc >= yTickets) {
@@ -1268,7 +1276,7 @@
       }
     }
 
-    if (isOwarematen) {
+    if (isOwarematen && state.settings.dateProgressMode !== 'fixed') {
       for (let i = DATA.ERA_EVENTS.length - 1; i >= 0; i--) {
         if (state.currentYear >= DATA.ERA_EVENTS[i].minYear) {
           eraEventText = DATA.ERA_EVENTS[i].text;
