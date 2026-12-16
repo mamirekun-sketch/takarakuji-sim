@@ -44,6 +44,29 @@
 
       this.confetti = [];
       this._initAmbientConfetti();
+
+      // Nano Banana 生成16bit SFCアセットの非同期プリロード
+      this.sprites = {};
+      this._loadSprites();
+    }
+
+    _loadSprites() {
+      const assets = {
+        bg: './assets/images/stage_bg.png',
+        salesLady: './assets/images/sales_lady.png',
+        manekiNeko: './assets/images/maneki_neko.png',
+        buyerHappy: './assets/images/buyer_happy.png',
+        buyerSad: './assets/images/buyer_sad.png'
+      };
+      Object.keys(assets).forEach((key) => {
+        const img = new Image();
+        img.src = assets[key];
+        this.sprites[key] = img;
+      });
+    }
+
+    _isReady(img) {
+      return Boolean(img && img.complete && img.naturalWidth > 0);
     }
 
     _initAmbientConfetti() {
@@ -169,60 +192,163 @@
       const W = this.canvas.width;
       const H = this.canvas.height;
       ctx.clearRect(0, 0, W, H);
+      ctx.imageSmoothingEnabled = true;
 
-      // 1) 背景ウォール＆ステージ床
-      const wallGrad = ctx.createLinearGradient(0, 0, 0, 235);
-      wallGrad.addColorStop(0, '#f3dfa8');
-      wallGrad.addColorStop(0.55, '#e8ca85');
-      wallGrad.addColorStop(1, '#cfa45a');
-      ctx.fillStyle = wallGrad;
-      ctx.fillRect(0, 0, W, H);
+      // 1) 背景ステージ（Nano Banana 16bit SFC背景 / ロード前はコード背景）
+      if (this._isReady(this.sprites.bg)) {
+        ctx.drawImage(this.sprites.bg, 0, 0, W, H);
+        this._drawBannerTextOnly(ctx, W);
+      } else {
+        const wallGrad = ctx.createLinearGradient(0, 0, 0, 235);
+        wallGrad.addColorStop(0, '#f3dfa8');
+        wallGrad.addColorStop(0.55, '#e8ca85');
+        wallGrad.addColorStop(1, '#cfa45a');
+        ctx.fillStyle = wallGrad;
+        ctx.fillRect(0, 0, W, H);
+        this._drawGarland(ctx, W);
+        this._drawBalloon(ctx, 78, 72 + Math.sin(this.time * 2.1) * 4, '#6bd17c', 20);
+        this._drawBalloon(ctx, 102, 86 + Math.cos(this.time * 1.9) * 3, '#ff7796', 18);
+        this._drawBalloon(ctx, 470, 86 + Math.sin(this.time * 1.8) * 3, '#57b8ff', 18);
+        this._drawBalloon(ctx, 492, 68 + Math.cos(this.time * 2.3) * 4, '#ffd94a', 20);
+        this._drawCurtains(ctx, W, H);
+        this._drawHeaderSign(ctx, W);
+        this._drawCounter(ctx, W, H);
+        this._drawRegister(ctx, 478, 208);
+      }
 
-      // 放射状の温かい光スポット
-      const spot = ctx.createRadialGradient(W * 0.5, 115, 20, W * 0.5, 115, 270);
-      spot.addColorStop(0, 'rgba(255, 251, 224, 0.72)');
-      spot.addColorStop(1, 'rgba(255, 230, 160, 0)');
-      ctx.fillStyle = spot;
-      ctx.fillRect(0, 0, W, 240);
-
-      // 2) 三角フラッグガーランド
-      this._drawGarland(ctx, W);
-
-      // 3) 風船（左右）
-      this._drawBalloon(ctx, 78, 72 + Math.sin(this.time * 2.1) * 4, '#6bd17c', 20);
-      this._drawBalloon(ctx, 102, 86 + Math.cos(this.time * 1.9) * 3, '#ff7796', 18);
-      this._drawBalloon(ctx, 470, 86 + Math.sin(this.time * 1.8) * 3, '#57b8ff', 18);
-      this._drawBalloon(ctx, 492, 68 + Math.cos(this.time * 2.3) * 4, '#ffd94a', 20);
-
-      // 4) 紙吹雪（背景側）
+      // 2) 紙吹雪パーティクル
       this._drawConfetti(ctx);
 
-      // 5) 左右の赤い緞帳カーテン
-      this._drawCurtains(ctx, W, H);
+      // 3) 右：販売員のお姉さん（カウンター奥に配置）
+      if (this._isReady(this.sprites.salesLady)) {
+        this._drawSalesLadySprite(ctx);
+      } else {
+        this._drawSalesLady(ctx, 408, 178);
+      }
 
-      // 6) 上部木枠看板「年末ジャンボ大抽選会！」
-      this._drawHeaderSign(ctx, W);
+      // 4) 中央：0〜9矢車風ルーレット（60fps回転）
+      this._drawRoulette(ctx, 240, 158);
 
-      // 7) 売り場カウンター台（木製＋赤白幕）
-      this._drawCounter(ctx, W, H);
+      // 5) 左：招き猫（カウンター左上に配置）
+      if (this._isReady(this.sprites.manekiNeko)) {
+        this._drawManekiNekoSprite(ctx);
+      } else {
+        this._drawManekiNeko(ctx, 92, 208);
+      }
 
-      // 8) 左：招き猫（座布団・招福小判・アニメーション）
-      this._drawManekiNeko(ctx, 92, 208);
+      // 6) 右下手前：サラリーマン購入者（感情連動スプライト切替）
+      if (this._isReady(this.sprites.buyerHappy) && this._isReady(this.sprites.buyerSad)) {
+        this._drawBuyerSprite(ctx);
+      } else {
+        this._drawBuyer(ctx, 488, 278);
+      }
 
-      // 9) 中央：0〜9矢車風ルーレット
-      this._drawRoulette(ctx, 240, 148);
-
-      // 10) 右：販売員のお姉さん＆レジスター
-      this._drawRegister(ctx, 478, 208);
-      this._drawSalesLady(ctx, 408, 178);
-
-      // 11) 右下手前：サラリーマン購入者
-      this._drawBuyer(ctx, 488, 278);
-
-      // 12) 超特別演出：暗転＆集中線＆黄金カットイン
+      // 7) 超特別演出：暗転＆集中線＆黄金カットイン
       if (this.cutInTimer > 0) {
         this._drawJackpotCutIn(ctx, W, H);
       }
+    }
+
+    _drawBannerTextOnly(ctx, W) {
+      ctx.save();
+      ctx.font = 'bold 21px "DotGothic16", "MS Gothic", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      const y = 43;
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = '#3b0b0d';
+      ctx.strokeText(this.bannerTitle, W / 2, y);
+      ctx.fillStyle = '#fff5bd';
+      ctx.fillText(this.bannerTitle, W / 2, y);
+      ctx.restore();
+    }
+
+    _drawSalesLadySprite(ctx) {
+      const img = this.sprites.salesLady;
+      const isHappy =
+        this.mood === 'win_small' || this.mood === 'win_mid' || this.mood === 'win_jackpot';
+      const bounce = isHappy
+        ? -Math.abs(Math.sin(this.time * 10)) * 7
+        : Math.sin(this.time * 2.6) * 1.4;
+
+      const drawH = 152;
+      const drawW = Math.round(drawH * (img.naturalWidth / img.naturalHeight));
+      const dx = 398 - drawW / 2;
+      const dy = 247 - drawH + bounce;
+
+      ctx.save();
+      // カウンター天板ラインで下端をクリップして「カウンターの向こうに立っている」奥行きを演出
+      ctx.beginPath();
+      ctx.rect(0, 0, this.canvas.width, 247);
+      ctx.clip();
+      if (this.mood === 'win_jackpot') {
+        ctx.shadowColor = '#ffe066';
+        ctx.shadowBlur = 14;
+      }
+      ctx.drawImage(img, dx, dy, drawW, drawH);
+      ctx.restore();
+    }
+
+    _drawManekiNekoSprite(ctx) {
+      const img = this.sprites.manekiNeko;
+      const isGold = this.mood === 'win_mid' || this.mood === 'win_jackpot';
+      const isSpin = this.mood === 'spinning';
+      const tilt = isGold
+        ? Math.sin(this.time * 9) * 0.06
+        : isSpin
+          ? Math.sin(this.time * 6) * 0.035
+          : Math.sin(this.time * 2.2) * 0.015;
+
+      const drawH = 104;
+      const drawW = Math.round(drawH * (img.naturalWidth / img.naturalHeight));
+      const cx = 102;
+      const bottomY = 264;
+
+      ctx.save();
+      ctx.translate(cx, bottomY);
+      ctx.rotate(tilt);
+      if (isGold) {
+        ctx.shadowColor = '#ffd94a';
+        ctx.shadowBlur = 20;
+      }
+      ctx.drawImage(img, -drawW / 2, -drawH, drawW, drawH);
+      ctx.restore();
+    }
+
+    _drawBuyerSprite(ctx) {
+      const isSad = this.mood === 'nearmiss' || this.mood === 'broke';
+      const img = isSad ? this.sprites.buyerSad : this.sprites.buyerHappy;
+
+      let jumpY = 0;
+      let shakeX = 0;
+      let tilt = 0;
+      if (this.mood === 'win_jackpot') {
+        jumpY = -Math.abs(Math.sin(this.time * 10)) * 22;
+        tilt = Math.sin(this.time * 8) * 0.12;
+      } else if (this.mood === 'win_mid' || this.mood === 'win_small') {
+        jumpY = -Math.abs(Math.sin(this.time * 8)) * 12;
+      } else if (isSad) {
+        shakeX = Math.sin(this.time * 26) * 1.8;
+      } else if (this.mood === 'spinning') {
+        jumpY = -Math.abs(Math.sin(this.time * 5)) * 4;
+      } else {
+        jumpY = Math.sin(this.time * 2.5) * 1.5;
+      }
+
+      const drawH = isSad ? 84 : 92;
+      const drawW = Math.round(drawH * (img.naturalWidth / img.naturalHeight));
+      const cx = 492 + shakeX;
+      const bottomY = 318 + jumpY;
+
+      ctx.save();
+      ctx.translate(cx, bottomY);
+      ctx.rotate(tilt);
+      if (this.mood === 'win_jackpot') {
+        ctx.shadowColor = '#ffe066';
+        ctx.shadowBlur = 14;
+      }
+      ctx.drawImage(img, -drawW / 2, -drawH, drawW, drawH);
+      ctx.restore();
     }
 
     _drawGarland(ctx, W) {
