@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>宝くじシミュレーター ～夢の10億円～</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body>
+  <div class="sfc-outer-bg">
+    <main class="sfc-console-frame" id="appFrame">
+      <!-- 四隅ゴールドL字オーナメント -->
+      <span class="corner-ornament corner-tl" aria-hidden="true"></span>
+      <span class="corner-ornament corner-tr" aria-hidden="true"></span>
+      <span class="corner-ornament corner-bl" aria-hidden="true"></span>
+      <span class="corner-ornament corner-br" aria-hidden="true"></span>
+
+      <!-- 上辺中央リボンタイトル -->
+      <header class="title-ribbon-wrap">
+        <div class="title-ribbon">
+          <span class="ribbon-gem" aria-hidden="true">◆</span>
+          <h1>宝くじシミュレーター ～夢の10億円～</h1>
+          <span class="ribbon-gem" aria-hidden="true">◆</span>
+        </div>
+      </header>
+
+      <!-- 最上段ステータスバー -->
+      <section class="status-bar sfc-panel" aria-label="ステータスバー">
+        <div class="status-item status-lottery">
+          <span class="status-icon" aria-hidden="true">🪙</span>
+          <span id="statusRoundName" class="status-value">第1134回 年末ジャンボ宝くじ</span>
+        </div>
+        <div class="status-item status-date">
+          <span class="status-icon" aria-hidden="true">📅</span>
+          <span id="statusDate" class="status-value">2026年12月31日</span>
+        </div>
+        <div class="status-item status-money">
+          <span class="status-icon" aria-hidden="true">💰</span>
+          <span class="status-label">所持金:</span>
+          <span id="statusMoney" class="status-value money-val">¥3,000,000</span>
+        </div>
+        <div class="status-item status-net">
+          <span class="status-icon" aria-hidden="true">💵</span>
+          <span class="status-label">収支:</span>
+          <span id="statusNet" class="status-value net-even">¥0</span>
+        </div>
+        <div class="status-controls">
+          <button type="button" id="btnSoundToggle" class="sound-pill" title="BGM/SE切替 (Mキー)">
+            <span id="soundIcon">🔊</span>
+            <span id="soundLabel">ON</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- 中段：左ステージ ＆ 右当選番号ボード -->
+      <div class="middle-grid">
+        <!-- 左メインパネル：大抽選会＆演出エリア -->
+        <section class="stage-panel sfc-panel-gold" aria-label="大抽選会ステージ">
+          <div class="stage-canvas-wrap">
+            <canvas id="stageCanvas" width="560" height="330"></canvas>
+            <!-- ステージ上部ステータスバッジ -->
+            <div class="stage-hud-badges">
+              <span id="badgeBuyType" class="hud-badge">連番 10,000枚</span>
+              <span id="badgeShop" class="hud-badge hud-badge-sub">銀座ドリームチャンス広場</span>
+              <span id="badgeMode" class="hud-badge hud-badge-mode hidden">終われまテン！</span>
+            </div>
+            <!-- 終われまテン時の一発ワープボタン -->
+            <button type="button" id="btnWarpJackpot" class="warp-btn hidden" title="幾何分布で1等当選の年まで一気にワープします">
+              ⚡ 1等までワープ
+            </button>
+          </div>
+
+          <!-- RPG風メッセージウィンドウ（白吹き出し風） -->
+          <div id="stageMessageBox" class="rpg-speech-box" role="status" aria-live="polite">
+            <div class="speech-tail" aria-hidden="true"></div>
+            <p id="stageMessageText">いらっしゃいませ！夢の10億円、本日も絶賛発売中です！</p>
+          </div>
+        </section>
+
+        <!-- 右パネル：当選番号ボード -->
+        <section class="winning-panel sfc-panel-gold" aria-label="当選番号ボード">
+          <div class="panel-header-tag">【 当 選 番 号 】</div>
+          <div id="winningBoard" class="winning-board">
+            <!-- JSで9等級（または6等級）を描画 -->
+          </div>
+          <div class="winning-footer-note">
+            <span>理論還元率: <strong id="boardTheoreticalRtp">49.998%</strong></span>
+            <span>5〜7等期待値: <strong id="boardRealisticRtp">30.0%</strong></span>
+          </div>
+        </section>
+      </div>
+
+      <!-- 下パネル：大量購入シミュレーション結果 -->
+      <section class="result-panel sfc-panel-gold" aria-label="大量購入シミュレーション結果">
+        <div class="panel-header-tag">【 大量購入シミュレーション結果 】</div>
+        <div id="resultGrid" class="result-grid">
+          <!-- JSで2カラムシンメトリー描画 -->
+        </div>
+      </section>
+
+      <!-- 最下段コマンドバー（SFCコントローラー風UI） -->
+      <nav class="command-bar" aria-label="操作コマンド">
+        <button type="button" id="btnCmdA" class="sfc-cmd-btn cmd-a">
+          <span class="sfc-circle circle-a">A</span>
+          <span id="btnCmdALabel" class="cmd-label">購入シミュレート</span>
+          <span class="key-hint">[Z/Space]</span>
+        </button>
+        <button type="button" id="btnCmdStop" class="sfc-cmd-btn cmd-stop hidden">
+          <span class="sfc-circle circle-stop">■</span>
+          <span class="cmd-label">オート停止</span>
+        </button>
+        <button type="button" id="btnCmdB" class="sfc-cmd-btn cmd-b">
+          <span class="sfc-circle circle-b">B</span>
+          <span class="cmd-label">売り場に戻る</span>
+          <span class="key-hint">[X]</span>
+        </button>
+        <button type="button" id="btnCmdX" class="sfc-cmd-btn cmd-x">
+          <span class="sfc-circle circle-x">X</span>
+          <span class="cmd-label">購入設定</span>
+          <span class="key-hint">[C]</span>
+        </button>
+        <button type="button" id="btnCmdY" class="sfc-cmd-btn cmd-y">
+          <span class="sfc-circle circle-y">Y</span>
+          <span class="cmd-label">履歴データ</span>
+          <span class="key-hint">[V]</span>
+        </button>
+      </nav>
+    </main>
+  </div>
+
+  <!-- =================================================================== -->
+  <!-- モーダル群（SFC風インラインウィンドウ）                              -->
+  <!-- =================================================================== -->
+  <div id="modalBackdrop" class="sfc-modal-backdrop hidden" role="dialog" aria-modal="true">
+    <!-- B: 売り場に戻るモーダル -->
+    <div id="modalShop" class="sfc-modal sfc-panel-gold hidden">
+      <div class="modal-header">
+        <h2>🟡 売り場・くじ・モード設定（B）</h2>
+        <button type="button" class="modal-close-btn" data-close-modal="modalShop">✕ [Esc]</button>
+      </div>
+      <div class="modal-body">
+        <div class="modal-section">
+          <h3>1. くじ種別の選択</h3>
+          <div id="lotterySelectGroup" class="option-grid-2"></div>
+        </div>
+
+        <div class="modal-section">
+          <h3>2. 購入売り場・ジンクス選択 <span class="honest-badge">※内部確率は本物と100%完全固定</span></h3>
+          <div class="two-col-sub">
+            <div>
+              <label class="sub-label">売り場を選ぶ</label>
+              <div id="shopSelectList" class="radio-card-list"></div>
+            </div>
+            <div>
+              <label class="sub-label">ジンクス・願掛け</label>
+              <div id="jinxSelectList" class="radio-card-list"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="modal-section">
+          <h3>3. ゲームモード ＆ 軍資金設定</h3>
+          <div class="mode-toggle-box">
+            <label class="sfc-switch-row">
+              <input type="checkbox" id="chkOwarematen" />
+              <span class="switch-title">🔥「1等が出るまで終われまテン（借金＆タイムマシン）」モード</span>
+            </label>
+            <p class="switch-desc">所持金制限を解除し、1等が出るまで借金と西暦を進めながら回し続けます。</p>
+          </div>
+          <div class="budget-presets" id="budgetPresetList"></div>
+          <div class="budget-custom-row">
+            <label for="inputCustomBudget">自由入力（円）:</label>
+            <input type="number" id="inputCustomBudget" min="300" step="300" value="3000000" />
+            <button type="button" id="btnApplyBudgetKeep" class="sfc-action-btn btn-gold">軍資金を適用（実績保持）</button>
+            <button type="button" id="btnResetAll" class="sfc-action-btn btn-danger">全データ初期化</button>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="sfc-action-btn btn-primary" data-close-modal="modalShop">売り場から戻る [Enter / Esc]</button>
+      </div>
+    </div>
+
+    <!-- X: 購入設定モーダル -->
+    <div id="modalSettings" class="sfc-modal sfc-panel-gold hidden">
+      <div class="modal-header">
+        <h2>🔵 購入設定・オート設定（X）</h2>
+        <button type="button" class="modal-close-btn" data-close-modal="modalSettings">✕ [Esc]</button>
+      </div>
+      <div class="modal-body">
+        <div class="modal-section">
+          <h3>1. 買い方（連番・バラ）</h3>
+          <div id="buyTypeList" class="radio-card-list"></div>
+        </div>
+
+        <div class="modal-section">
+          <h3>2. 1回の購入枚数（Aボタン／バッチ単位）</h3>
+          <div id="batchCountPresets" class="chip-grid"></div>
+          <div class="budget-custom-row">
+            <label for="inputCustomBatchCount">枚数指定:</label>
+            <input type="number" id="inputCustomBatchCount" min="1" max="100000000" step="1" value="10000" />
+            <button type="button" id="btnApplyBatchCount" class="sfc-action-btn btn-gold">枚数を設定</button>
+          </div>
+        </div>
+
+        <div class="modal-section">
+          <h3>3. オート購入・再投資・タイムマシン設定</h3>
+          <div class="two-col-sub">
+            <div>
+              <label class="sfc-switch-row">
+                <input type="checkbox" id="chkAutoMode" />
+                <span class="switch-title">Aボタンを「オート開始／停止」にする</span>
+              </label>
+              <label class="sfc-switch-row">
+                <input type="checkbox" id="chkReinvest" checked />
+                <span class="switch-title">当選金の「再投資（雪だるま）」ON</span>
+              </label>
+              <div class="field-block">
+                <label class="sub-label" for="selectAutoSpeed">オート速度</label>
+                <select id="selectAutoSpeed" class="sfc-select"></select>
+              </div>
+            </div>
+            <div>
+              <div class="field-block">
+                <label class="sub-label" for="selectStopCond">オート自動停止条件</label>
+                <select id="selectStopCond" class="sfc-select"></select>
+              </div>
+              <div class="field-block">
+                <label class="sub-label" for="inputYearlyTickets">タイムマシン年間購入換算（枚/年）</label>
+                <input type="number" id="inputYearlyTickets" class="sfc-input" min="1" max="20000000" value="100" />
+              </div>
+              <div class="field-block">
+                <label class="sub-label" for="rangeVolume">音量調整</label>
+                <input type="range" id="rangeVolume" min="0" max="100" value="70" />
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="sfc-action-btn btn-primary" data-close-modal="modalSettings">設定を閉じて戻る [Enter / Esc]</button>
+      </div>
+    </div>
+
+    <!-- Y: 履歴データモーダル -->
+    <div id="modalHistory" class="sfc-modal sfc-modal-wide sfc-panel-gold hidden">
+      <div class="modal-header">
+        <h2>🟢 履歴データ・統計・実績（Y）</h2>
+        <button type="button" class="modal-close-btn" data-close-modal="modalHistory">✕ [Esc]</button>
+      </div>
+      <div class="history-tabs" role="tablist">
+        <button type="button" class="tab-btn active" data-history-tab="stats">📊 統計＆収束グラフ</button>
+        <button type="button" class="tab-btn" data-history-tab="achievements">🏆 実績トロフィー</button>
+        <button type="button" class="tab-btn" data-history-tab="shops">🏪 売り場・ジンクス別</button>
+        <button type="button" class="tab-btn" data-history-tab="tickets">🎫 高額記念くじ券</button>
+      </div>
+      <div class="modal-body">
+        <!-- タブ1: 統計・グラフ -->
+        <div id="tabStats" class="history-tab-pane">
+          <div class="stats-kpi-grid" id="historyKpiGrid"></div>
+          <div class="comparison-humor-box" id="historyComparisonBox"></div>
+          <div class="chart-box">
+            <div class="chart-header">
+              <span>大数の法則：実測回収率(%) vs 理論値</span>
+              <span class="chart-legend">
+                <i class="leg-actual">━</i> 実測回収率
+                <i class="leg-theo">┄</i> 理論還元率(50.0%)
+                <i class="leg-real">┄</i> 5〜7等期待値(30.0%)
+              </span>
+            </div>
+            <canvas id="convergenceChartCanvas" width="760" height="220"></canvas>
+          </div>
+          <div id="historyGradeSummary" class="history-grade-table"></div>
+        </div>
+
+        <!-- タブ2: 実績 -->
+        <div id="tabAchievements" class="history-tab-pane hidden">
+          <div class="ach-summary" id="achSummaryText"></div>
+          <div id="achievementsGrid" class="achievements-grid"></div>
+        </div>
+
+        <!-- タブ3: 売り場・ジンクス別 -->
+        <div id="tabShops" class="history-tab-pane hidden">
+          <p class="honest-note">※すべての売り場・ジンクスで内部確率は完全に同一です。標本誤差が生み出すリアルなジンクス物語をお楽しみください！</p>
+          <div class="two-col-sub">
+            <div>
+              <h3>売り場別戦績</h3>
+              <div id="shopStatsList" class="stat-table-list"></div>
+            </div>
+            <div>
+              <h3>ジンクス別戦績</h3>
+              <div id="jinxStatsList" class="stat-table-list"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- タブ4: 高額記念くじ券 -->
+        <div id="tabTickets" class="history-tab-pane hidden">
+          <div class="ticket-archive-layout">
+            <div id="ticketArchiveList" class="ticket-archive-list"></div>
+            <div class="ticket-preview-box">
+              <canvas id="ticketCanvas" width="380" height="200"></canvas>
+              <p id="ticketCaption" class="ticket-caption">左の一覧から高額当選券を選択すると記念くじ券を表示します。</p>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="sfc-action-btn btn-primary" data-close-modal="modalHistory">閉じる [Esc]</button>
+      </div>
+    </div>
+
+    <!-- 当選番号一覧モーダル（大量当選時の省略展開用） -->
+    <div id="modalBatchNumbers" class="sfc-modal sfc-panel-gold hidden">
+      <div class="modal-header">
+        <h2>✨ 高額当選番号一覧</h2>
+        <button type="button" class="modal-close-btn" data-close-modal="modalBatchNumbers">✕ [Esc]</button>
+      </div>
+      <div class="modal-body">
+        <div id="batchNumbersList" class="batch-numbers-list"></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="sfc-action-btn btn-primary" data-close-modal="modalBatchNumbers">閉じる [Enter / Esc]</button>
+      </div>
+    </div>
+
+    <!-- 1等達成＆借金クリア／高額当選リザルトモーダル -->
+    <div id="modalJackpotResult" class="sfc-modal sfc-modal-jackpot sfc-panel-gold hidden">
+      <div class="modal-header">
+        <h2 id="jackpotModalTitle">🏆 大当選おめでとうございます！！</h2>
+        <button type="button" class="modal-close-btn" data-close-modal="modalJackpotResult">✕ [Esc]</button>
+      </div>
+      <div class="modal-body jackpot-modal-body">
+        <div id="jackpotBannerText" class="jackpot-banner-text"></div>
+        <canvas id="jackpotTicketCanvas" width="420" height="210"></canvas>
+        <div id="jackpotSummaryStats" class="jackpot-summary-stats"></div>
+        <div id="jackpotHumorComment" class="comparison-humor-box"></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="sfc-action-btn btn-gold" data-close-modal="modalJackpotResult">夢の続きへ戻る [Enter / Esc]</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 実績解除トースト -->
+  <div id="achievementToast" class="achievement-toast hidden" role="status">
+    <span id="toastIcon" class="toast-icon">🏆</span>
+    <div class="toast-body">
+      <div class="toast-kicker">実績解除！</div>
+      <div id="toastTitle" class="toast-title"></div>
+    </div>
+  </div>
+
+  <script defer src="./js/data.js"></script>
+  <script defer src="./js/engine.js"></script>
+  <script defer src="./js/audio.js"></script>
+  <script defer src="./js/stage.js"></script>
+  <script defer src="./js/main.js"></script>
+</body>
+</html>
