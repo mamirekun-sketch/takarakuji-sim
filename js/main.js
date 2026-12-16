@@ -88,6 +88,7 @@
 
     init() {
       this._cacheElements();
+      this._initSpeedGearButtons();
       this.stage = new this.StageMod.StageRenderer(this.el.stageCanvas);
       this.Audio.setEnabled(this.state.settings.soundEnabled);
       this.Audio.setVolume(this.state.settings.volume);
@@ -104,7 +105,7 @@
         'stageCanvas', 'badgeBuyType', 'badgeShop', 'badgeMode', 'btnWarpJackpot',
         'stageMessageBox', 'stageMessageText',
         'winningBoard', 'boardTheoreticalRtp', 'boardRealisticRtp', 'resultGrid',
-        'btnModeFixed', 'btnModeContinuous', 'speedGearGroup', 'runProgressWrap', 'runProgressText', 'btnSkipRun',
+        'btnModeFixed', 'btnModeContinuous', 'btnFundLimit', 'btnFundUnlimited', 'speedGearGroup', 'runProgressWrap', 'runProgressText', 'btnSkipRun',
         'btnCmdA', 'btnCmdALabel', 'btnCmdStop', 'btnCmdB', 'btnCmdX', 'btnCmdY',
         'modalBackdrop', 'modalShop', 'modalSettings', 'modalHistory', 'modalBatchNumbers', 'modalJackpotResult',
         'lotterySelectGroup', 'shopSelectList', 'jinxSelectList', 'chkOwarematen',
@@ -170,6 +171,31 @@
           this.Engine.saveState(this.state);
           this._renderLiveControls();
           this._renderCommandBar();
+          this._renderHudBadges();
+        }
+      });
+
+      // 資金ルール切替（所持金まで / 借金OK・無限）※抽選中でも切替可能
+      this.el.btnFundLimit.addEventListener('click', () => {
+        this.Audio.unlock();
+        if (this.state.settings.owarematen) {
+          this.state.settings.owarematen = false;
+          this.Audio.playSe('cursor');
+          this.Engine.saveState(this.state);
+          this.setMessage('💰「所持金まで」モードに切替ました。所持金が300円未満になると終了します。');
+          this._renderLiveControls();
+          this._renderHudBadges();
+        }
+      });
+
+      this.el.btnFundUnlimited.addEventListener('click', () => {
+        this.Audio.unlock();
+        if (!this.state.settings.owarematen) {
+          this.state.settings.owarematen = true;
+          this.Audio.playSe('confirm');
+          this.Engine.saveState(this.state);
+          this.setMessage('🔥「借金OK(無限)」モードに切替ました！借金しても無限に回し続けられます！', 'glow');
+          this._renderLiveControls();
           this._renderHudBadges();
         }
       });
@@ -678,28 +704,53 @@
       }
     }
 
-    _renderLiveControls() {
-      const isCont = Boolean(this.state.settings.continuousMode);
-      this.el.btnModeFixed.classList.toggle('active', !isCont);
-      this.el.btnModeContinuous.classList.toggle('active', isCont);
-
+    _initSpeedGearButtons() {
       const quickSpeeds = this.DATA.AUTO_SPEEDS.filter((s) => s.quickBar);
       this.el.speedGearGroup.innerHTML = quickSpeeds
-        .map((s) => {
-          const active = s.id === this.state.settings.autoSpeedId ? ' active' : '';
-          return `<button type="button" class="speed-gear-btn${active}" data-speed-gear="${s.id}" title="${s.label}">${s.shortLabel}</button>`;
-        })
+        .map(
+          (s) =>
+            `<button type="button" class="speed-gear-btn" data-speed-gear="${s.id}" title="${s.label}">${s.shortLabel}</button>`
+        )
         .join('');
 
-      this.el.speedGearGroup.querySelectorAll('[data-speed-gear]').forEach((btn) => {
+      this.speedGearButtons = Array.from(
+        this.el.speedGearGroup.querySelectorAll('[data-speed-gear]')
+      );
+      this.speedGearButtons.forEach((btn) => {
         btn.addEventListener('click', () => {
           this.Audio.unlock();
-          this.state.settings.autoSpeedId = btn.getAttribute('data-speed-gear');
+          const newId = btn.getAttribute('data-speed-gear');
+          this.state.settings.autoSpeedId = newId;
+          this.run.accumulator = Math.min(this.run.accumulator, 0.99);
           this.Audio.playSe('cursor');
           this.Engine.saveState(this.state);
+          if (this.el.selectAutoSpeed) {
+            this.el.selectAutoSpeed.value = newId;
+          }
+          const sp = this._getSpeedObj();
+          if (this.run.active && !this.run.paused) {
+            this.setMessage(`抽選スピードを ${sp.label} に変更しました！`);
+          }
           this._renderLiveControls();
         });
       });
+    }
+
+    _renderLiveControls() {
+      const isCont = Boolean(this.state.settings.continuousMode);
+      const isDebt = Boolean(this.state.settings.owarematen);
+      this.el.btnModeFixed.classList.toggle('active', !isCont);
+      this.el.btnModeContinuous.classList.toggle('active', isCont);
+      this.el.btnFundLimit.classList.toggle('active', !isDebt);
+      this.el.btnFundUnlimited.classList.toggle('active', isDebt);
+
+      // 速度ギアはDOMを再生成せず active クラスのみ更新（高速オート中でも確実にクリック反応する）
+      const curSpeed = this.state.settings.autoSpeedId;
+      if (this.speedGearButtons) {
+        this.speedGearButtons.forEach((btn) => {
+          btn.classList.toggle('active', btn.getAttribute('data-speed-gear') === curSpeed);
+        });
+      }
 
       if (this.run.active) {
         this.el.runProgressWrap.classList.remove('hidden');

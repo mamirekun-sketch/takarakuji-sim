@@ -96,11 +96,15 @@
       <!-- 下パネル：大量購入シミュレーション結果 -->
       <section class="result-panel sfc-panel-gold" aria-label="大量購入シミュレーション結果">
         <div class="panel-header-tag">【 大量購入シミュレーション結果 】</div>
-        <!-- ライブ抽選コントロールバー（連続買い切替・速度倍率ギア・進行状況） -->
+        <!-- ライブ抽選コントロールバー（連続買い切替・資金ルール切替・速度倍率ギア・進行状況） -->
         <div class="live-control-bar" aria-label="抽選速度と購入モード">
           <div class="live-mode-group" role="group" aria-label="購入モード">
             <button type="button" id="btnModeFixed" class="live-toggle-btn active" title="指定枚数までカウントアップ抽選">指定枚数</button>
             <button type="button" id="btnModeContinuous" class="live-toggle-btn" title="枚数指定なしで連続して買い続ける">∞ 連続買い</button>
+          </div>
+          <div class="live-mode-group" role="group" aria-label="資金ルール">
+            <button type="button" id="btnFundLimit" class="live-toggle-btn active" title="設定した所持金が無くなったら終了">💰 所持金まで</button>
+            <button type="button" id="btnFundUnlimited" class="live-toggle-btn live-toggle-debt" title="借金しても無限に回し続ける（終われまテン）">🔥 借金OK(無限)</button>
           </div>
           <div class="live-speed-group" aria-label="抽選スピード">
             <span class="live-speed-label">速度:</span>

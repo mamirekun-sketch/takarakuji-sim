@@ -472,6 +472,12 @@ body {
   font-weight: 700;
 }
 
+.live-toggle-btn.live-toggle-debt.active {
+  background: linear-gradient(180deg, #d93838, #8c1919);
+  color: #fff6c9;
+  font-weight: 700;
+}
+
 .live-speed-group {
   display: inline-flex;
   align-items: center;
