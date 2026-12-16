@@ -8,6 +8,32 @@
   const LotterySim = (global.LotterySim = global.LotterySim || {});
   const STORAGE_KEY = 'lottery_sim_sfc_v1';
 
+  // 1枚ずつのリアルタイム開票でも連番・バラ・3連バラ・福連100のパック構造を保つインメモリキュー
+  let ticketQueue = [];
+  let ticketQueueMeta = '';
+
+  function clearTicketQueue() {
+    ticketQueue = [];
+    ticketQueueMeta = '';
+  }
+
+  function takeTicketsFromQueue(count, buyType, lottery) {
+    const meta = `${lottery.id}:${buyType}`;
+    if (ticketQueueMeta !== meta) {
+      ticketQueue = [];
+      ticketQueueMeta = meta;
+    }
+    const packSizes = { renban: 10, bara: 10, sanren_bara: 30, fukuren_100: 100, single: 1 };
+    const packSize = packSizes[buyType] || 1;
+    while (ticketQueue.length < count) {
+      const pack = generateTicketsTier1(packSize, buyType, lottery);
+      for (let i = 0; i < pack.length; i++) {
+        ticketQueue.push(pack[i]);
+      }
+    }
+    return ticketQueue.splice(0, count);
+  }
+
   function getDATA() {
     return LotterySim.DATA;
   }
@@ -555,7 +581,10 @@
       drawCount < unitPool.remainingTickets;
 
     if (useTier1) {
-      const tickets = generateTicketsTier1(drawCount, buyType, lottery);
+      const tickets =
+        drawCount <= 100 && buyType !== 'single'
+          ? takeTicketsFromQueue(drawCount, buyType, lottery)
+          : generateTicketsTier1(drawCount, buyType, lottery);
       const t1Id = lottery.jackpotGradeId;
       const adjId = lottery.adjGradeId;
       let hitT1InBatch = false;
@@ -885,10 +914,12 @@
       totalWon: 0,
       totalTickets: 0,
       totalDraws: 0,
+      owarematenYearTicketAcc: 0,
       settings: {
         buyType: 'renban',
-        batchCount: 10000,
-        autoSpeedId: 'normal',
+        batchCount: 500,
+        continuousMode: false,
+        autoSpeedId: 'x1',
         reinvest: true,
         stopConditionId: 'high_3',
         owarematen: false,
@@ -973,6 +1004,10 @@
           }
         });
       }
+      if (!DATA.AUTO_SPEEDS.some(function (s) { return s.id === fresh.settings.autoSpeedId; })) {
+        fresh.settings.autoSpeedId = 'x1';
+      }
+      fresh.owarematenYearTicketAcc = Number(parsed.owarematenYearTicketAcc) || 0;
 
       if (parsed.winning && parsed.winning.lotteryId === lottery.id && parsed.winning.byGrade) {
         fresh.winning = parsed.winning;
@@ -1131,6 +1166,26 @@
   }
 
   /**
+   * 現在のラン（下パネルのシミュレーション結果）をゼロ初期化
+   */
+  function resetCurrentRun(state) {
+    const DATA = getDATA();
+    const lottery = DATA.LOTTERIES[state.lotteryId];
+    clearTicketQueue();
+    state.lastBatch = {
+      tickets: 0,
+      spent: 0,
+      won: 0,
+      counts: createEmptyCounts(lottery),
+      highWinTickets: [],
+      fxTier: 'none',
+      isTenBillion: false,
+      nearMissDesc: '',
+      eraEventText: ''
+    };
+  }
+
+  /**
    * 1回の購入・抽選を実行するメインAPI
    */
   function executePurchase(state, requestedCount, options) {
@@ -1197,17 +1252,20 @@
       remainingToBuy -= chunk;
     }
 
-    // 終われまテンモード時のタイムマシン年次進行（ユニット切替が起きていなければ1購入＝1年、または年間購入換算）
+    // 終われまテンモード時のタイムマシン年次進行（年間購入換算の累積枚数で正確に進行）
     let eraEventText = '';
     if (isOwarematen && unitSwitches === 0 && !opts.skipYearAdvance) {
       const yTickets = Math.max(1, Number(state.settings.yearlyTickets) || 100);
-      const yearsAdded = Math.max(1, Math.round(count / yTickets));
-      state.currentYear += yearsAdded;
-      state.currentRound += yearsAdded;
-      state.stats.yearsElapsed += yearsAdded;
-      // 毎年年末の新たな抽選会として番号を更新
-      state.winning = drawWinningNumbers(lottery);
-      state.unitPool = createUnitPool(lottery, state.winning);
+      state.owarematenYearTicketAcc = (state.owarematenYearTicketAcc || 0) + count;
+      if (state.owarematenYearTicketAcc >= yTickets) {
+        const yearsAdded = Math.floor(state.owarematenYearTicketAcc / yTickets);
+        state.owarematenYearTicketAcc = state.owarematenYearTicketAcc % yTickets;
+        state.currentYear += yearsAdded;
+        state.currentRound += yearsAdded;
+        state.stats.yearsElapsed += yearsAdded;
+        state.winning = drawWinningNumbers(lottery);
+        state.unitPool = createUnitPool(lottery, state.winning);
+      }
     }
 
     if (isOwarematen) {
@@ -1304,7 +1362,7 @@
 
     recordConvergencePoint(state);
 
-    const lastBatch = {
+    const stepBatch = {
       tickets: count,
       spent: totalCost,
       won: batchWon,
@@ -1315,9 +1373,29 @@
       nearMissDesc: nearMissDesc,
       eraEventText: eraEventText
     };
-    state.lastBatch = lastBatch;
 
-    const newAchievements = evaluateAchievements(state, lottery, lastBatch);
+    if (opts.accumulateToBatch && state.lastBatch && state.lastBatch.counts) {
+      const acc = state.lastBatch;
+      acc.tickets += count;
+      acc.spent += totalCost;
+      acc.won += batchWon;
+      lottery.grades.forEach(function (g) {
+        acc.counts[g.id] = (acc.counts[g.id] || 0) + (aggCounts[g.id] || 0);
+      });
+      if (aggHighWins.length > 0) {
+        acc.highWinTickets = aggHighWins.concat(acc.highWinTickets || []).slice(0, 80);
+      }
+      if (fxPriority[bestFxTier] > fxPriority[acc.fxTier || 'none']) {
+        acc.fxTier = bestFxTier;
+      }
+      if (isTenBillion) acc.isTenBillion = true;
+      if (nearMissDesc) acc.nearMissDesc = nearMissDesc;
+      if (eraEventText) acc.eraEventText = eraEventText;
+    } else {
+      state.lastBatch = stepBatch;
+    }
+
+    const newAchievements = evaluateAchievements(state, lottery, state.lastBatch);
 
     // オート停止判定
     let shouldStopAuto = false;
@@ -1337,7 +1415,8 @@
 
     return {
       ok: true,
-      batch: lastBatch,
+      batch: state.lastBatch,
+      stepBatch: stepBatch,
       hitJackpotT1: hitT1Count > 0,
       shouldStopAuto: shouldStopAuto,
       newAchievements: newAchievements
@@ -1363,8 +1442,15 @@
     const skippedYears = yearsToHit - 1;
     const skippedTickets = skippedYears * yearlyTickets;
 
+    const skippedCounts = createEmptyCounts(lottery);
+    const skippedHighWins = [];
+    let skippedCost = 0;
+    let skippedWon = 0;
+    const startYear = state.currentYear;
+    const startRound = state.currentRound;
+
     if (skippedTickets > 0) {
-      const skippedCost = skippedTickets * lottery.price;
+      skippedCost = skippedTickets * lottery.price;
       state.money -= skippedCost;
       state.totalSpent += skippedCost;
       state.totalTickets += skippedTickets;
@@ -1373,7 +1459,6 @@
       state.currentRound += skippedYears;
       state.stats.yearsElapsed += skippedYears;
 
-      let skippedWon = 0;
       const buyType = state.settings.buyType;
 
       lottery.grades.forEach(function (g) {
@@ -1392,9 +1477,31 @@
         }
 
         if (hits > 0) {
+          skippedCounts[g.id] = hits;
           state.stats.countsByGrade[g.id] = (state.stats.countsByGrade[g.id] || 0) + hits;
           skippedWon += hits * g.prize;
           if (g.prize > state.stats.maxSingleWin) state.stats.maxSingleWin = g.prize;
+
+          // 途中年で当選した高額等級（10万円以上）の代表記念番号を生成して履歴に残す
+          if (g.prize >= 100000) {
+            const sampleCap = Math.min(hits, g.prize >= 10000000 ? 6 : 3);
+            for (let k = 0; k < sampleCap; k++) {
+              const offsetY = randInt(1, Math.max(1, skippedYears));
+              skippedHighWins.push({
+                gradeId: g.id,
+                rankLabel: g.rankLabel,
+                prize: g.prize,
+                prizeLabel: g.prizeLabel,
+                group: randInt(1, lottery.groups),
+                number: randInt(lottery.numMin, lottery.numMax),
+                round: startRound + offsetY,
+                year: startYear + offsetY,
+                lotteryId: lottery.id,
+                lotteryName: lottery.name,
+                shopId: state.settings.shopId
+              });
+            }
+          }
         }
       });
 
@@ -1413,6 +1520,15 @@
         jinxStat.spent += skippedCost;
         jinxStat.won += skippedWon;
       }
+
+      if (skippedHighWins.length > 0) {
+        const merged = skippedHighWins.concat(state.stats.highWinTickets);
+        merged.sort(function (a, b) {
+          if (b.prize !== a.prize) return b.prize - a.prize;
+          return b.year - a.year;
+        });
+        state.stats.highWinTickets = merged.slice(0, 60);
+      }
     }
 
     // 最後に1等当選の1年分を実行
@@ -1422,8 +1538,25 @@
     state.winning = drawWinningNumbers(lottery);
     state.unitPool = createUnitPool(lottery, state.winning);
 
-    // 残年分を通常購入しつつ、もしその中で1等が出なければ確実にこの年の1枚を1等にする
+    // 残年分を通常購入しつつ、途中年（skippedYears）の全等級当選本数も今回のワープ結果（lastBatch）へ合算する
     const finalRes = executePurchase(state, yearlyTickets, { skipYearAdvance: true });
+    if (skippedTickets > 0) {
+      finalRes.batch.tickets += skippedTickets;
+      finalRes.batch.spent += skippedCost;
+      finalRes.batch.won += skippedWon;
+      lottery.grades.forEach(function (g) {
+        finalRes.batch.counts[g.id] = (finalRes.batch.counts[g.id] || 0) + (skippedCounts[g.id] || 0);
+      });
+      if (skippedHighWins.length > 0) {
+        finalRes.batch.highWinTickets = finalRes.batch.highWinTickets
+          .concat(skippedHighWins)
+          .sort(function (a, b) {
+            if (b.prize !== a.prize) return b.prize - a.prize;
+            return b.year - a.year;
+          })
+          .slice(0, 80);
+      }
+    }
     if (!finalRes.hitJackpotT1) {
       // 強制的に1等1本をこの年の購入から的中させる（条件付き確率の確定処理）
       const t1Id = lottery.jackpotGradeId;
@@ -1610,6 +1743,7 @@
     drawWinningNumbers: drawWinningNumbers,
     createUnitPool: createUnitPool,
     executePurchase: executePurchase,
+    resetCurrentRun: resetCurrentRun,
     warpToJackpot: warpToJackpot,
     switchLottery: switchLottery,
     resetBudget: resetBudget,

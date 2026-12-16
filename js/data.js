@@ -411,12 +411,16 @@
   ];
 
   const AUTO_SPEEDS = [
-    { id: 'slow', label: 'じっくり（1枚/秒）', intervalMs: 1000, ticketsPerTick: 1, isBatch: false },
-    { id: 'normal', label: '標準（10枚/秒）', intervalMs: 1000, ticketsPerTick: 10, isBatch: false },
-    { id: 'fast', label: '高速（100枚/秒）', intervalMs: 250, ticketsPerTick: 25, isBatch: false },
-    { id: 'turbo', label: '爆速（1,000枚/秒）', intervalMs: 100, ticketsPerTick: 100, isBatch: false },
-    { id: 'hyper', label: '超爆速（5万枚/秒）', intervalMs: 60, ticketsPerTick: 3000, isBatch: true },
-    { id: 'light', label: '光速（50万枚/秒）', intervalMs: 50, ticketsPerTick: 25000, isBatch: true }
+    { id: 'x1', label: '×1 基本（5枚/秒）', shortLabel: '×1', ticketsPerSec: 5, quickBar: true },
+    { id: 'x2', label: '×2（10枚/秒）', shortLabel: '×2', ticketsPerSec: 10, quickBar: false },
+    { id: 'x5', label: '×5（25枚/秒）', shortLabel: '×5', ticketsPerSec: 25, quickBar: true },
+    { id: 'x10', label: '×10（50枚/秒）', shortLabel: '×10', ticketsPerSec: 50, quickBar: true },
+    { id: 'x20', label: '×20（100枚/秒）', shortLabel: '×20', ticketsPerSec: 100, quickBar: false },
+    { id: 'x50', label: '×50（250枚/秒）', shortLabel: '×50', ticketsPerSec: 250, quickBar: true },
+    { id: 'x100', label: '×100（500枚/秒）', shortLabel: '×100', ticketsPerSec: 500, quickBar: true },
+    { id: 'x1000', label: '×1,000（5,000枚/秒）', shortLabel: '×1000', ticketsPerSec: 5000, quickBar: true },
+    { id: 'x10000', label: '×1万（5万枚/秒）', shortLabel: '×1万', ticketsPerSec: 50000, quickBar: true },
+    { id: 'x100000', label: '×10万（50万枚/秒）', shortLabel: '×10万', ticketsPerSec: 500000, quickBar: false }
   ];
 
   const STOP_CONDITIONS = [

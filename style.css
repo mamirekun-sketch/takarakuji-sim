@@ -432,6 +432,113 @@ body {
   padding-bottom: 6px;
 }
 
+/* ライブ抽選コントロールバー */
+.live-control-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+  padding: 5px 12px;
+  background: rgba(7, 17, 36, 0.72);
+  border-bottom: 1px solid rgba(214, 164, 56, 0.35);
+  font-size: 0.8rem;
+}
+
+.live-mode-group {
+  display: inline-flex;
+  border: 1px solid #496fb0;
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.live-toggle-btn {
+  background: #0c1d3b;
+  border: none;
+  color: var(--text-muted);
+  font-family: var(--font-sfc);
+  font-size: 0.78rem;
+  padding: 3px 9px;
+  cursor: pointer;
+}
+
+.live-toggle-btn + .live-toggle-btn {
+  border-left: 1px solid #496fb0;
+}
+
+.live-toggle-btn.active {
+  background: linear-gradient(180deg, #e0ad38, #a67614);
+  color: #1c1200;
+  font-weight: 700;
+}
+
+.live-speed-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.live-speed-label {
+  color: var(--text-muted);
+  font-size: 0.78rem;
+}
+
+.speed-gear-btns {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.speed-gear-btn {
+  background: #0d1f40;
+  border: 1px solid #3f63a3;
+  color: var(--text-white);
+  font-family: var(--font-sfc);
+  font-size: 0.76rem;
+  padding: 2px 7px;
+  border-radius: 3px;
+  cursor: pointer;
+}
+
+.speed-gear-btn:hover {
+  border-color: var(--gold-mid);
+}
+
+.speed-gear-btn.active {
+  background: #234b8e;
+  border-color: var(--gold-bright);
+  color: var(--gold-bright);
+  font-weight: 700;
+  box-shadow: 0 0 6px rgba(255, 224, 102, 0.35);
+}
+
+.live-progress-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.live-progress-text {
+  color: var(--gold-bright);
+  font-weight: 700;
+}
+
+.live-skip-btn {
+  background: linear-gradient(180deg, #2d62b5, #1b4182);
+  border: 1px solid #8bb5f5;
+  color: #fff;
+  font-family: var(--font-sfc);
+  font-size: 0.75rem;
+  padding: 2px 8px;
+  border-radius: 3px;
+  cursor: pointer;
+}
+
+.live-skip-btn:hover {
+  filter: brightness(1.15);
+}
+
 .result-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;

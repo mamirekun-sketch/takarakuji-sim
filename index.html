@@ -96,6 +96,21 @@
       <!-- 下パネル：大量購入シミュレーション結果 -->
       <section class="result-panel sfc-panel-gold" aria-label="大量購入シミュレーション結果">
         <div class="panel-header-tag">【 大量購入シミュレーション結果 】</div>
+        <!-- ライブ抽選コントロールバー（連続買い切替・速度倍率ギア・進行状況） -->
+        <div class="live-control-bar" aria-label="抽選速度と購入モード">
+          <div class="live-mode-group" role="group" aria-label="購入モード">
+            <button type="button" id="btnModeFixed" class="live-toggle-btn active" title="指定枚数までカウントアップ抽選">指定枚数</button>
+            <button type="button" id="btnModeContinuous" class="live-toggle-btn" title="枚数指定なしで連続して買い続ける">∞ 連続買い</button>
+          </div>
+          <div class="live-speed-group" aria-label="抽選スピード">
+            <span class="live-speed-label">速度:</span>
+            <div id="speedGearGroup" class="speed-gear-btns"></div>
+          </div>
+          <div id="runProgressWrap" class="live-progress-wrap hidden">
+            <span id="runProgressText" class="live-progress-text">0 / 500枚</span>
+            <button type="button" id="btnSkipRun" class="live-skip-btn" title="残りの枚数を一気に抽選完了します">⏩ 一括完了</button>
+          </div>
+        </div>
         <div id="resultGrid" class="result-grid">
           <!-- JSで2カラムシンメトリー描画 -->
         </div>
@@ -212,14 +227,14 @@
             <div>
               <label class="sfc-switch-row">
                 <input type="checkbox" id="chkAutoMode" />
-                <span class="switch-title">Aボタンを「オート開始／停止」にする</span>
+                <span class="switch-title">∞ 枚数指定なし「連続買いモード」にする</span>
               </label>
               <label class="sfc-switch-row">
                 <input type="checkbox" id="chkReinvest" checked />
                 <span class="switch-title">当選金の「再投資（雪だるま）」ON</span>
               </label>
               <div class="field-block">
-                <label class="sub-label" for="selectAutoSpeed">オート速度</label>
+                <label class="sub-label" for="selectAutoSpeed">抽選スピード（基本5枚/秒〜）</label>
                 <select id="selectAutoSpeed" class="sfc-select"></select>
               </div>
             </div>
